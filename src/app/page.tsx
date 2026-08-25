@@ -1,66 +1,50 @@
-import Image from "next/image";
-import styles from "./page.module.css";
+import { getSession } from "@/lib/auth";
+import { readDb } from "@/lib/db";
+import DashboardClient from "./DashboardClient";
+import Navbar from "./components/Navbar";
+import { redirect } from "next/navigation";
 
-export default function Home() {
+export default async function Home() {
+  const session = await getSession();
+  
+  if (!session) {
+    redirect("/login");
+  }
+
+  const db = readDb();
+  
+  // Semesters for user
+  const semesters = db.semesters
+    .filter((s) => s.userId === session.userId)
+    .map((s) => ({
+      ...s,
+      subjects: db.subjects.filter((sub) => sub.semesterId === s.id),
+    }));
+
+  // Schedules for user
+  const schedules = db.schedules
+    .filter((s) => s.userId === session.userId)
+    .map((s) => {
+      const subject = db.subjects.find((sub) => sub.id === s.subjectId);
+      const semester = subject ? db.semesters.find((sem) => sem.id === subject.semesterId) : null;
+      return {
+        ...s,
+        subject: subject ? { ...subject, semester } : null,
+      };
+    });
+
+  // Tasks for user
+  const todayStr = new Date().toISOString().split("T")[0];
+  const pendingTasks = db.tasks.filter((t) => t.userId === session.userId && t.status === "PENDING");
+
   return (
-    <div className={styles.page}>
-      <main className={styles.main}>
-        <Image
-          className={styles.logo}
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className={styles.intro}>
-          <h1>To get started, edit the page.tsx file.</h1>
-          <p>
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className={styles.ctas}>
-          <a
-            className={styles.primary}
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className={styles.logo}
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className={styles.secondary}
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+    <main style={{ padding: "24px", maxWidth: "950px", margin: "0 auto" }}>
+      <Navbar username={session.username} />
+      <DashboardClient
+        initialSemesters={semesters}
+        initialSchedules={schedules}
+        pendingTasksCount={pendingTasks.length}
+      />
+    </main>
   );
 }
