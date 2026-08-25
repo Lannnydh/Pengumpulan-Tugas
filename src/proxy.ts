@@ -5,7 +5,7 @@ import { jwtVerify } from 'jose'
 const secretKey = process.env.JWT_SECRET || "default_secret_key_change_me_super_secret";
 const key = new TextEncoder().encode(secretKey);
 
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const sessionCookie = request.cookies.get('session')?.value;
   let isValidSession = false;
 
